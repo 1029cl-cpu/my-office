@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>미니 사무실 — 테스트용 (embed_url 샘플)</title>
+<meta name="description" content="hyunye.com AI 타워의 「내 사무실 그대로 연결(embed_url)」 테스트용 독립 미니 사무실 — 귀여운 2D 아늑한 사무실과 움직이는 캐릭터 3명.">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: #f6ecd9;
+    font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    color: #4a3524;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .wrap { width: min(920px, 100%); }
+  .room {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    border-radius: 18px;
+    overflow: hidden;
+    container-type: inline-size;
+    background: #f4e6cc;
+    box-shadow: 0 18px 44px rgba(90, 55, 20, .28), inset 0 0 0 1px rgba(120, 80, 30, .18);
+    user-select: none;
+  }
+  .room > svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* ---- 말풍선 (HTML 오버레이) ---- */
+  .speech {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    max-width: 34cqw;
+    padding: .38em .7em;
+    border-radius: .8em;
+    background: #fffdf6;
+    color: #3b2a1c;
+    font-size: clamp(10px, 1.55cqw, 15px);
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(90, 55, 20, .28);
+    opacity: 0;
+    transition: opacity .28s ease, transform .28s ease;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .speech::after {
+    content: ""; position: absolute; left: 50%; top: 100%; margin-left: -5px;
+    border: 5px solid transparent; border-top-color: #fffdf6;
+  }
+  .speech.show { opacity: 1; transform: translate(-50%, -100%) translateY(-3px); }
+
+  /* ---- 캐릭터 애니메이션 (SVG 그룹) ---- */
+  .ch { transform-box: fill-box; transform-origin: 50% 100%; }
+  .ch-idle { animation: bob 2.8s ease-in-out infinite; }
+  .ch-idle2 { animation: bob 3.4s ease-in-out infinite; animation-delay: -1.1s; }
+  @keyframes bob { 0%, 100% { transform: translateY(0) scale(1, 1); } 50% { transform: translateY(-3px) scale(1.012, .988); } }
+
+  /* 책상에서 일하는 캐릭터: 살짝 들썩이며 타이핑 */
+  .ch-typing { animation: typebob .5s ease-in-out infinite; }
+  @keyframes typebob { 50% { transform: translateY(-2.4px) rotate(.6deg); } }
+
+  /* 사무실을 오가는 캐릭터: 왼쪽↔오른쪽 산책 + 방향 반전은 몸통 그룹에만 scaleX(-1) */
+  .walker { animation: walkx 9.5s ease-in-out infinite alternate; }
+  @keyframes walkx {
+    0% { transform: translateX(0); }
+    50% { transform: translateX(300px); }
+    100% { transform: translateX(0); }
+  }
+  .walker .flip { animation: flipdir 9.5s linear infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+  @keyframes flipdir {
+    0%, 44% { transform: scaleX(1); }
+    50%, 94% { transform: scaleX(-1); }
+    100% { transform: scaleX(1); }
+  }
+  .walker .hop { animation: hop .5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  @keyframes hop { 50% { transform: translateY(-4px) rotate(-1.4deg); } }
+
+  /* 소파 옆 캐릭터: 커피 한 잔 */
+  .ch-sip { animation: sip 4.2s ease-in-out infinite; }
+  @keyframes sip { 0%, 70%, 100% { transform: translateY(0) rotate(0); } 80% { transform: translateY(-2px) rotate(-2deg); } 90% { transform: translateY(0) rotate(1.5deg); } }
+
+  .steam { animation: steam 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  @keyframes steam { 0%, 100% { opacity: .15; transform: translateY(0) scaleY(.8); } 50% { opacity: .8; transform: translateY(-3px) scaleY(1.1); } }
+
+  .plant-sway { animation: sway 4.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+  @keyframes sway { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.8deg); } }
+
+  .screen-glow { animation: glow 3.2s ease-in-out infinite; }
+  @keyframes glow { 0%, 100% { opacity: .55; } 50% { opacity: .95; } }
+
+  .note { margin: 12px 4px 0; font-size: 13px; color: #7b644c; line-height: 1.55; text-align: center; word-break: keep-all; }
+  .note b { color: #3b2a1c; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ch-idle, .ch-idle2, .ch-typing, .walker, .walker .flip, .walker .hop, .ch-sip, .steam, .plant-sway, .screen-glow { animation: none !important; }
+    .speech { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="room" id="room" role="img" aria-label="귀여운 미니 사무실 — 책상, 소파, 창문, 화분 그리고 움직이는 캐릭터 3명">
+    <svg class="scene" viewBox="0 0 800 500" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#fbf0dc"/><stop offset="1" stop-color="#efd9b4"/>
+        </linearGradient>
+        <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#d9a468"/><stop offset="1" stop-color="#c58a4c"/>
+        </linearGradient>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#bfe6ff"/><stop offset="1" stop-color="#eaf7ff"/>
+        </linearGradient>
+        <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#9ae6ff"/><stop offset="1" stop-color="#6fa8ff"/>
+        </linearGradient>
+        <pattern id="planks" width="80" height="26" patternUnits="userSpaceOnUse">
+          <rect width="80" height="26" fill="none"/>
+          <path d="M0 25.5 H80" stroke="#b07a41" stroke-opacity=".55" stroke-width="1.4"/>
+          <path d="M26 0 V25.5 M62 0 V25.5" stroke="#b07a41" stroke-opacity=".28" stroke-width="1.2"/>
+        </pattern>
+      </defs>
+
+      <!-- 벽 -->
+      <rect x="0" y="0" width="800" height="330" fill="url(#wall)"/>
+      <rect x="0" y="318" width="800" height="14" fill="#e2c69c"/>
+      <!-- 바닥 -->
+      <rect x="0" y="332" width="800" height="168" fill="url(#floor)"/>
+      <rect x="0" y="332" width="800" height="168" fill="url(#planks)"/>
+
+      <!-- 창문 (왼쪽 벽) -->
+      <g>
+        <rect x="52" y="72" width="176" height="150" rx="10" fill="#fff7e8" stroke="#b98b58" stroke-width="6"/>
+        <rect x="62" y="82" width="156" height="130" rx="5" fill="url(#sky)"/>
+        <circle cx="190" cy="118" r="18" fill="#fff6c9" opacity=".95"/>
+        <ellipse cx="104" cy="128" rx="26" ry="10" fill="#ffffff" opacity=".9"/>
+        <ellipse cx="126" cy="122" rx="18" ry="9" fill="#ffffff" opacity=".9"/>
+        <path d="M140 82 V212 M62 147 H218" stroke="#b98b58" stroke-width="5"/>
+        <!-- 창밖 나무 -->
+        <circle cx="100" cy="196" r="20" fill="#8fce8f"/><circle cx="128" cy="200" r="14" fill="#7cc27f"/>
+      </g>
+
+      <!-- 벽시계 -->
+      <g>
+        <circle cx="392" cy="86" r="23" fill="#fffaf0" stroke="#b98b58" stroke-width="5"/>
+        <path d="M392 86 V70 M392 86 L405 92" stroke="#6b4b2a" stroke-width="3.4" stroke-linecap="round"/>
+      </g>
+
+      <!-- 액자/보드 -->
+      <g>
+        <rect x="452" y="66" width="118" height="86" rx="8" fill="#fff3dc" stroke="#c79a66" stroke-width="5"/>
+        <rect x="470" y="82" width="24" height="22" rx="4" fill="#ffd57e"/>
+        <rect x="502" y="84" width="42" height="8" rx="4" fill="#d9b98d"/>
+        <rect x="502" y="98" width="30" height="8" rx="4" fill="#e6cfa9"/>
+        <rect x="470" y="114" width="28" height="22" rx="4" fill="#a7dcff"/>
+        <rect x="506" y="116" width="40" height="8" rx="4" fill="#d9b98d"/>
+        <rect x="506" y="130" width="24" height="8" rx="4" fill="#e6cfa9"/>
+      </g>
+
+      <!-- 화분 (큰 것) -->
+      <g>
+        <g class="plant-sway">
+          <path d="M664 300 C650 250 640 232 622 214 C650 222 664 244 672 268 C674 238 686 218 704 200 C694 228 686 258 684 300 Z" fill="#6fb26d"/>
+          <path d="M676 300 C682 262 696 244 716 232 C700 248 692 270 688 300 Z" fill="#84c67f"/>
+        </g>
+        <path d="M652 298 H698 L690 346 H660 Z" fill="#cc7f4e"/>
+        <rect x="648" y="292" width="54" height="12" rx="6" fill="#e09a63"/>
+      </g>
+
+      <!-- 화분 (작은 것) -->
+      <g>
+        <g class="plant-sway">
+          <ellipse cx="60" cy="300" rx="14" ry="26" fill="#79bd76"/>
+          <ellipse cx="74" cy="296" rx="11" ry="22" fill="#8fd08a" transform="rotate(18 74 296)"/>
+          <ellipse cx="46" cy="298" rx="10" ry="20" fill="#6cae6a" transform="rotate(-16 46 298)"/>
+        </g>
+        <path d="M44 318 H78 L74 346 H48 Z" fill="#cc7f4e"/>
+      </g>
+
+      <!-- 선반(책) -->
+      <g>
+        <rect x="548" y="264" width="96" height="10" rx="4" fill="#b98b58"/>
+        <rect x="558" y="228" width="12" height="36" rx="2" fill="#f29e8e"/>
+        <rect x="572" y="232" width="12" height="32" rx="2" fill="#8ec5f2"/>
+        <rect x="586" y="226" width="12" height="38" rx="2" fill="#ffd57e"/>
+        <rect x="600" y="234" width="12" height="30" rx="2" fill="#a8dd9e"/>
+        <rect x="614" y="230" width="12" height="34" rx="2" fill="#c7b1f5"/>
+      </g>
+
+      <!-- 책상 (가운데) -->
+      <g>
+        <ellipse cx="392" cy="404" rx="160" ry="18" fill="#7d4f27" opacity=".22"/>
+        <rect x="292" y="330" width="200" height="16" rx="7" fill="#c98f57"/>
+        <rect x="292" y="344" width="200" height="10" rx="4" fill="#a97443"/>
+        <rect x="306" y="350" width="14" height="54" rx="4" fill="#a97443"/>
+        <rect x="464" y="350" width="14" height="54" rx="4" fill="#a97443"/>
+        <!-- 모니터 -->
+        <rect x="366" y="256" width="74" height="52" rx="7" fill="#3d2f2a"/>
+        <rect x="372" y="262" width="62" height="40" rx="4" fill="url(#screen)" class="screen-glow"/>
+        <path d="M380 286 L392 274 L400 280 L410 268 L420 276 L430 266" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="394" y="308" width="18" height="10" fill="#3d2f2a"/>
+        <rect x="378" y="316" width="50" height="8" rx="4" fill="#3d2f2a"/>
+        <!-- 키보드·머그 -->
+        <rect x="352" y="324" width="60" height="9" rx="4" fill="#f1e6d4"/>
+        <rect x="466" y="314" width="18" height="18" rx="4" fill="#fff3e2" stroke="#c79a66" stroke-width="2"/>
+        <path d="M484 319 q8 4 0 9" fill="none" stroke="#c79a66" stroke-width="2.4"/>
+        <!-- 스탠드 -->
+        <path d="M316 330 L316 288 Q316 276 328 276 L344 270" fill="none" stroke="#7b5b3d" stroke-width="5" stroke-linecap="round"/>
+        <path d="M336 262 L360 262 L352 280 L344 280 Z" fill="#ffd57e"/>
+        <ellipse cx="348" cy="286" rx="22" ry="8" fill="#ffe8a8" opacity=".55"/>
+        <!-- 의자 -->
+        <rect x="376" y="352" width="44" height="50" rx="12" fill="#5f7fa8"/>
+        <rect x="370" y="386" width="56" height="14" rx="7" fill="#4d6c95"/>
+        <rect x="392" y="398" width="12" height="18" fill="#3d5677"/>
+        <path d="M372 422 H424" stroke="#3d5677" stroke-width="7" stroke-linecap="round"/>
+        <circle cx="372" cy="428" r="5" fill="#2c3f58"/><circle cx="424" cy="428" r="5" fill="#2c3f58"/>
+      </g>
+
+      <!-- 소파 (오른쪽) -->
+      <g>
+        <ellipse cx="640" cy="432" rx="104" ry="16" fill="#7d4f27" opacity=".2"/>
+        <rect x="552" y="356" width="176" height="52" rx="16" fill="#ef9f7c"/>
+        <rect x="538" y="382" width="204" height="50" rx="17" fill="#f6b08e"/>
+        <rect x="538" y="380" width="26" height="52" rx="12" fill="#e58e6a"/>
+        <rect x="716" y="380" width="26" height="52" rx="12" fill="#e58e6a"/>
+        <rect x="584" y="366" width="40" height="34" rx="10" fill="#7ec8c9"/>
+        <rect x="640" y="368" width="36" height="32" rx="10" fill="#ffd57e"/>
+        <rect x="552" y="430" width="12" height="14" rx="4" fill="#8a5a34"/>
+        <rect x="716" y="430" width="12" height="14" rx="4" fill="#8a5a34"/>
+      </g>
+
+      <!-- 카펫 -->
+      <ellipse cx="420" cy="446" rx="150" ry="28" fill="#f3d9b0" opacity=".75"/>
+      <ellipse cx="420" cy="446" rx="124" ry="20" fill="none" stroke="#e2b97f" stroke-width="3" opacity=".8"/>
+
+      <!-- ─────────── 캐릭터 1: 책상 앞에서 타이핑 ─────────── -->
+      <g transform="translate(394 342)">
+        <ellipse cx="0" cy="36" rx="26" ry="6" fill="#5a3c20" opacity=".25"/>
+        <g class="ch ch-typing">
+          <rect x="-13" y="16" width="10" height="18" rx="5" fill="#6b5644"/><rect x="3" y="16" width="10" height="18" rx="5" fill="#6b5644"/>
+          <rect x="-19" y="-14" width="38" height="36" rx="14" fill="#7fb8e6"/>
+          <rect x="-12" y="-6" width="24" height="18" rx="7" fill="#ffffff" opacity=".85"/>
+          <circle cx="0" cy="-30" r="25" fill="#ffd9b8"/>
+          <path d="M-25 -36 Q-22 -58 0 -58 Q22 -58 25 -36 Q14 -46 0 -46 Q-14 -46 -25 -36 Z" fill="#4a3324"/>
+          <circle cx="-9" cy="-28" r="3" fill="#3b2a1c"/><circle cx="9" cy="-28" r="3" fill="#3b2a1c"/>
+          <path d="M-5 -20 Q0 -15 5 -20" fill="none" stroke="#b06a55" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="-17" cy="-21" r="4" fill="#ffb3a0" opacity=".6"/><circle cx="17" cy="-21" r="4" fill="#ffb3a0" opacity=".6"/>
+        </g>
+        <!-- ⚡ 업무 아이콘 -->
+        <g class="ch-idle2">
+          <rect x="12" y="-72" width="28" height="24" rx="9" fill="#fffdf6"/>
+          <text x="26" y="-54" text-anchor="middle" font-size="15">💻</text>
+        </g>
+      </g>
+
+      <!-- ─────────── 캐릭터 2: 사무실을 오가는 산책 ─────────── -->
+      <g transform="translate(120 372)">
+        <ellipse cx="0" cy="36" rx="24" ry="6" fill="#5a3c20" opacity=".22"/>
+        <g class="ch walker">
+          <g class="flip">
+            <g class="hop">
+              <rect x="-11" y="16" width="9" height="18" rx="5" fill="#6b5644"/><rect x="2" y="16" width="9" height="18" rx="5" fill="#6b5644"/>
+              <rect x="-17" y="-14" width="34" height="36" rx="13" fill="#9be0c8"/>
+              <rect x="-10" y="-6" width="20" height="16" rx="6" fill="#ffffff" opacity=".85"/>
+              <circle cx="0" cy="-30" r="23" fill="#ffe0c4"/>
+              <path d="M-23 -34 Q-20 -56 0 -56 Q20 -56 23 -34 Q12 -42 0 -42 Q-12 -42 -23 -34 Z" fill="#6b3f2e"/>
+              <circle cx="0" cy="-56" r="7" fill="#6b3f2e"/>
+              <circle cx="-8" cy="-28" r="2.8" fill="#3b2a1c"/><circle cx="8" cy="-28" r="2.8" fill="#3b2a1c"/>
+              <path d="M-4 -20 Q0 -16 4 -20" fill="none" stroke="#b06a55" stroke-width="2.4" stroke-linecap="round"/>
+              <circle cx="-15" cy="-21" r="3.6" fill="#ffb3a0" opacity=".6"/><circle cx="15" cy="-21" r="3.6" fill="#ffb3a0" opacity=".6"/>
+            </g>
+          </g>
+        </g>
+      </g>
+
+      <!-- ─────────── 캐릭터 3: 소파 옆에서 커피 ─────────── -->
+      <g transform="translate(596 396)">
+        <ellipse cx="0" cy="34" rx="22" ry="5" fill="#5a3c20" opacity=".22"/>
+        <g class="ch ch-sip">
+          <rect x="-10" y="14" width="9" height="17" rx="5" fill="#6b5644"/><rect x="1" y="14" width="9" height="17" rx="5" fill="#6b5644"/>
+          <rect x="-16" y="-14" width="32" height="34" rx="12" fill="#c8a8ee"/>
+          <rect x="-9" y="-7" width="18" height="15" rx="6" fill="#ffffff" opacity=".85"/>
+          <circle cx="0" cy="-29" r="22" fill="#ffd9b8"/>
+          <path d="M-22 -32 Q-20 -54 0 -54 Q20 -54 22 -32 Q10 -42 0 -40 Q-10 -42 -22 -32 Z" fill="#2f3b52"/>
+          <circle cx="19" cy="-40" r="7" fill="#2f3b52"/>
+          <circle cx="-8" cy="-27" r="2.8" fill="#3b2a1c"/><circle cx="8" cy="-27" r="2.8" fill="#3b2a1c"/>
+          <path d="M-4 -19 Q0 -15 4 -19" fill="none" stroke="#b06a55" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="-14" cy="-20" r="3.4" fill="#ffb3a0" opacity=".6"/><circle cx="14" cy="-20" r="3.4" fill="#ffb3a0" opacity=".6"/>
+          <!-- 머그 -->
+          <g transform="translate(22 -8)">
+            <rect x="0" y="0" width="14" height="13" rx="3" fill="#fff3e2" stroke="#c79a66" stroke-width="2"/>
+            <path d="M14 3 q6 3 0 7" fill="none" stroke="#c79a66" stroke-width="2"/>
+            <path class="steam" d="M4 -3 q3 -4 0 -8 M10 -3 q3 -4 0 -8" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+          </g>
+        </g>
+      </g>
+
+      <!-- 실내 식물 잎 장식 (소파 옆) -->
+      <g>
+        <g class="plant-sway">
+          <ellipse cx="762" cy="336" rx="12" ry="24" fill="#79bd76"/>
+          <ellipse cx="774" cy="330" rx="10" ry="20" fill="#8fd08a" transform="rotate(20 774 330)"/>
+        </g>
+        <path d="M750 352 H780 L776 392 H754 Z" fill="#cc7f4e"/>
+      </g>
+    </svg>
+
+    <div class="speech" id="sp1" style="left:49%; top:52%;">오늘도 화이팅! 💪</div>
+    <div class="speech" id="sp2" style="left:22%; top:68%;">사무실 한 바퀴 산책 중~</div>
+    <div class="speech" id="sp3" style="left:76%; top:70%;">커피 한 잔 충전 ☕</div>
+  </div>
+
+  <p class="note"><b>🧪 테스트용 미니 사무실</b> — 이 파일 하나만 https:// 아무 곳에 올리거나(예: GitHub Pages·Netlify), 그대로 <code>&lt;iframe&gt;</code>에 넣으면 됩니다.<br>hyunye.com AI 타워의 빈 호실 → <b>「② 내 사무실 그대로 연결 (URL)」</b>에 그 주소를 넣어 보세요.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var lines = [
+    '오늘도 화이팅! 💪', '회의는 3시에! 🗓️', '새 프로젝트 시작! ✨',
+    '자료 정리 중… 📚', '커피 한 잔 더 ☕', '이거 진짜 잘 됐다! 🎉', '잠깐 스트레칭 🧘'
+  ];
+  var bubbles = [document.getElementById('sp1'), document.getElementById('sp2'), document.getElementById('sp3')];
+  var i = 0;
+  function next() {
+    bubbles.forEach(function (b) { if (b) b.classList.remove('show'); });
+    var k = i % bubbles.length;
+    if (bubbles[k]) {
+      bubbles[k].textContent = lines[Math.floor(Math.random() * lines.length)];
+      bubbles[k].classList.add('show');
+    }
+    i++;
+  }
+  setTimeout(next, 600);
+  setInterval(next, 2600);
+})();
+</script>
+</body>
+</html>
